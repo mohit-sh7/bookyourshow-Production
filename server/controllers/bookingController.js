@@ -2,6 +2,7 @@
 import Booking from "../models/Booking.js";
 import Show from "../models/Show.js";
 import Stripe from "stripe";
+import { finalizePaidBooking } from "../utils/finalizeBooking.js";
 
 // Function to check availability of selected seats
 const checkSeatsAvailability = async (showId, selectedSeats) => {
@@ -94,8 +95,8 @@ export const createBooking = async (req, res) => {
         // Create Stripe session
         const session =
             await stripeInstance.checkout.sessions.create({
-                success_url: `${origin}/my-bookings`,
-                cancel_url: `${origin}/my-bookings`,
+                success_url: `${origin}/payment-status?status=success&bookingId=${booking._id}&session_id={CHECKOUT_SESSION_ID}`,
+                cancel_url: `${origin}/payment-status?status=failed&bookingId=${booking._id}`,
                 payment_method_types: ["card"],
                 line_items: lineItems,
                 mode: "payment",
@@ -200,8 +201,8 @@ export const retryPayment = async (req, res) => {
 
         const session =
             await stripeInstance.checkout.sessions.create({
-                success_url: `${req.headers.origin}/my-bookings`,
-                cancel_url: `${req.headers.origin}/my-bookings`,
+                success_url: `${req.headers.origin}/payment-status?status=success&bookingId=${booking._id}&session_id={CHECKOUT_SESSION_ID}`,
+                cancel_url: `${req.headers.origin}/payment-status?status=failed&bookingId=${booking._id}`,
                 mode: "payment",
                 line_items: lineItems,
                 metadata: {
@@ -276,6 +277,64 @@ export const verifyTicket = async (req, res) => {
     } catch (error) {
         res.json({
             success: false,
+            message: error.message,
+        });
+    }
+};
+
+export const getPaymentStatus = async (req, res) => {
+    try {
+        const { bookingId } = req.params;
+        const { session_id } = req.query;
+
+        const booking = await Booking.findById(bookingId).populate({
+            path: "show",
+            populate: {
+                path: "movie",
+                select: "title poster_path runtime original_language genres",
+            },
+        });
+
+        if (!booking) {
+            return res.json({
+                success: false,
+                isPaid: false,
+                message: "Booking not found.",
+            });
+        }
+
+        if (!booking.isPaid && session_id) {
+            const stripeInstance = new Stripe(process.env.STRIPE_SECRET_KEY);
+            const session = await stripeInstance.checkout.sessions.retrieve(String(session_id));
+
+            if (
+                session.payment_status === "paid" &&
+                session.metadata?.bookingId === booking._id.toString()
+            ) {
+                await finalizePaidBooking(booking);
+            }
+        }
+
+        if (!booking.isPaid) {
+            return res.json({
+                success: false,
+                isPaid: false,
+                message: "Payment was not completed.",
+                booking,
+            });
+        }
+
+        return res.json({
+            success: true,
+            isPaid: true,
+            message: "Payment completed successfully.",
+            booking,
+        });
+    } catch (error) {
+        console.error("Payment status error:", error);
+        return res.json({
+            success: false,
+            isPaid: false,
             message: error.message,
         });
     }

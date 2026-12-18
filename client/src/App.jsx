@@ -9,6 +9,7 @@ import Movies from "./pages/Movies";
 import MovieDetails from "./pages/MovieDetails";
 import SeatLayout from "./pages/SeatLayout";
 import MyBookings from "./pages/MyBookings";
+import PaymentStatus from "./pages/PaymentStatus";
 import Favorite from "./pages/Favorite";
 import VerifyTicket from "./pages/VerifyTicket";
 import Theaters from "./pages/Theaters";
@@ -73,6 +74,7 @@ const App = () => {
           path="/my-bookings"
           element={user ? <MyBookings /> : <Navigate to="/login" />}
         />
+        <Route path="/payment-status" element={<PaymentStatus />} />
 
         {/* Admin routes */}
         <Route path="/admin/*" element={<Layout />}>
