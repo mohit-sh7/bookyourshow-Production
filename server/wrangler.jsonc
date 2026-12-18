@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bookyourshow-server",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "mongoose": "./node_modules/mongoose/index.js"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
+}

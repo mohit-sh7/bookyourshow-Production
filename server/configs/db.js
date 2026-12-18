@@ -1,16 +1,31 @@
 import mongoose from "mongoose";
 
+let connectionPromise = null;
+
 const connectDB = async () => {
-  try {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  if (!connectionPromise) {
     mongoose.connection.on("connected", () => {
       console.log("Database connected");
     });
 
-    await mongoose.connect(process.env.MONGODB_URI);
-  } catch (error) {
-    console.error("MongoDB connection error:", error);
-    process.exit(1);
+    connectionPromise = mongoose.connect(process.env.MONGODB_URI).catch((error) => {
+      connectionPromise = null;
+      console.error(
+        JSON.stringify({
+          event: "db_connect_error",
+          name: error?.name,
+          message: error?.message,
+        })
+      );
+      throw error;
+    });
   }
+
+  return connectionPromise;
 };
 
 export default connectDB;

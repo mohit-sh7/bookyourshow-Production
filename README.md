@@ -157,7 +157,7 @@ erDiagram
 | **Frontend** | React 19, Vite 6, React Router DOM 7, Tailwind CSS 4, Framer Motion, Lucide React, React Player, React Hot Toast, Axios |
 | **Backend** | Node.js (ESM), Express 5, Mongoose 8, JWT, BcryptJS, Cookie Parser, CORS |
 | **Integrations** | Clerk (`@clerk/clerk-react`, `@clerk/express`), Stripe, Inngest, Nodemailer, Cloudinary, Svix, TMDB API |
-| **Deployment** | Vercel (`server/vercel.json`) |
+| **Deployment** | Cloudflare Workers (`server/wrangler.jsonc`) & Vercel (Client) |
 
 ---
 
@@ -182,7 +182,8 @@ bookyourshow/
     ├── models/                     # User, Movie, Show, Booking schemas
     ├── routes/                     # authRoutes, showRoutes, bookingRoutes, adminRoutes, userRoutes
     ├── server.js                   # Express app entry point (port 3000)
-    └── vercel.json                 # Vercel serverless config
+    ├── worker.js                   # Cloudflare Workers entrypoint (httpServerHandler)
+    └── wrangler.jsonc              # Cloudflare Workers configuration
 ```
 
 ---
@@ -264,11 +265,28 @@ VITE_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
 
 ### 3. Install Dependencies & Run Locally
 
-**Start the Backend (`http://localhost:3000`):**
+**Start the Backend locally (`http://localhost:3000`) or via Cloudflare Workers (`http://localhost:8787`):**
 ```bash
 cd server
 npm install
-npm run server
+npm run server      # Node.js / nodemon
+# or test in Cloudflare Workers runtime:
+npm run cf:dev
+```
+
+**Deploy the Backend to Cloudflare Workers:**
+```bash
+cd server
+npx wrangler login
+# Set production secrets (repeat for each key in server/.env):
+npx wrangler secret put MONGODB_URI
+npx wrangler secret put JWT_SECRET
+npx wrangler secret put STRIPE_SECRET_KEY
+npx wrangler secret put STRIPE_WEBHOOK_SECRET
+npx wrangler secret put TMDB_API_KEY
+npx wrangler secret put CLIENT_URL
+# Deploy:
+npm run cf:deploy
 ```
 
 **Start the Frontend (`http://localhost:5173`):**
