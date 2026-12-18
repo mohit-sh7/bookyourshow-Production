@@ -4,7 +4,7 @@ import "dotenv/config";
 import cookieParser from "cookie-parser";
 
 
-import connectDB from "./configs/db.js";
+import connectDB, { releaseDB } from "./configs/db.js";
 
 import showRouter from "./routes/showRoutes.js";
 import bookingRouter from "./routes/bookingRoutes.js";

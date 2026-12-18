@@ -1,31 +1,38 @@
 import mongoose from "mongoose";
 
-let connectionPromise = null;
+let activeRequests = 0;
 
 const connectDB = async () => {
+  activeRequests += 1;
+
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
 
-  if (!connectionPromise) {
-    mongoose.connection.on("connected", () => {
-      console.log("Database connected");
+  try {
+    await mongoose.connect(process.env.MONGODB_URI, {
+      maxPoolSize: 1,
+      serverSelectionTimeoutMS: 10000,
     });
-
-    connectionPromise = mongoose.connect(process.env.MONGODB_URI).catch((error) => {
-      connectionPromise = null;
-      console.error(
-        JSON.stringify({
-          event: "db_connect_error",
-          name: error?.name,
-          message: error?.message,
-        })
-      );
-      throw error;
-    });
+    return mongoose.connection;
+  } catch (error) {
+    activeRequests = Math.max(0, activeRequests - 1);
+    console.error(
+      JSON.stringify({
+        event: "db_connect_error",
+        name: error?.name,
+        message: error?.message,
+      })
+    );
+    throw error;
   }
+};
 
-  return connectionPromise;
+export const releaseDB = async () => {
+  activeRequests = Math.max(0, activeRequests - 1);
+  if (activeRequests === 0 && mongoose.connection.readyState !== 0) {
+    await mongoose.disconnect();
+  }
 };
 
 export default connectDB;
