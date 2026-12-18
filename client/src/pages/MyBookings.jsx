@@ -76,7 +76,15 @@ const MyBookings = () => {
               />
               <div className='flex flex-col min-w-0'>
                 <p className='text-base sm:text-lg font-semibold truncate'>{item.show?.movie?.title}</p>
-                <p className='text-gray-400 text-xs sm:text-sm'>{timeFormat(item.show?.movie?.runtime)}</p>
+                {item.show?.movie?.genres?.length > 0 && (
+                  <p className='text-gray-400 text-xs truncate'>
+                    {item.show.movie.genres.slice(0, 3).map((g) => g.name).join(" • ")}
+                  </p>
+                )}
+                <p className='text-gray-400 text-xs sm:text-sm'>
+                  {timeFormat(item.show?.movie?.runtime)}
+                  {item.show?.movie?.original_language ? ` • ${item.show.movie.original_language.toUpperCase()}` : ''}
+                </p>
                 <p className='text-gray-400 text-xs sm:text-sm mt-auto'>{dateFormat(item.show?.showDateTime)}</p>
               </div>
             </div>
@@ -108,14 +116,25 @@ const MyBookings = () => {
                 <p><span className='text-gray-400'>Total Tickets:</span> {item.bookedSeats.length}</p>
                 <p><span className='text-gray-400'>Seat Number:</span> {item.bookedSeats.join(", ")}</p>
               </div>
-              {item.isPaid && item.qrCode && (
-                <button
-                  onClick={() => setSelectedTicket(item)}
-                  className="mt-3 md:mt-4 rounded-lg bg-primary px-4 py-2 text-sm w-full md:w-auto"
-                >
-                  View Ticket
-                </button>
-              )}
+              {item.isPaid && item.qrCode && (() => {
+                const exp = item.qrExpiresAt
+                  ? new Date(item.qrExpiresAt)
+                  : new Date(new Date(item.updatedAt).getTime() + 24 * 60 * 60 * 1000);
+                const isExpired = Date.now() > exp.getTime();
+                return (
+                  <div className="mt-3 md:mt-4 flex flex-col md:items-end gap-1">
+                    <span className={`text-[11px] px-2 py-0.5 rounded-full w-fit ${item.isUsed ? 'bg-gray-600/40 text-gray-300' : isExpired ? 'bg-red-500/20 text-red-400' : 'bg-green-500/20 text-green-400'}`}>
+                      {item.isUsed ? 'Ticket Used' : isExpired ? 'QR Expired' : `Valid until ${dateFormat(exp)}`}
+                    </span>
+                    <button
+                      onClick={() => setSelectedTicket({ ...item, _qrExpiresAt: exp, _isQrExpired: isExpired })}
+                      className="rounded-lg bg-primary px-4 py-2 text-sm w-full md:w-auto cursor-pointer"
+                    >
+                      View Ticket
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         ))}
@@ -131,31 +150,56 @@ const MyBookings = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="mb-4 text-center text-xl sm:text-2xl font-bold">
-              QUICKSHOW
+              BOOKYOURSHOW
             </h2>
 
-            <p className="mb-2 text-sm sm:text-base">
-              <strong>Movie:</strong>{" "}
-              {selectedTicket.show.movie.title}
-            </p>
+            <div className="space-y-1.5 mb-4 text-sm sm:text-base">
+              <p>
+                <strong>Movie:</strong>{" "}
+                {selectedTicket.show?.movie?.title}
+              </p>
+              {selectedTicket.show?.movie?.genres?.length > 0 && (
+                <p className="text-xs sm:text-sm text-gray-400">
+                  {selectedTicket.show.movie.genres.slice(0, 3).map((g) => g.name).join(" • ")}
+                  {selectedTicket.show?.movie?.runtime ? ` • ${timeFormat(selectedTicket.show.movie.runtime)}` : ""}
+                  {selectedTicket.show?.movie?.original_language ? ` • ${selectedTicket.show.movie.original_language.toUpperCase()}` : ""}
+                </p>
+              )}
+              <p>
+                <strong>Show Time:</strong>{" "}
+                {dateFormat(selectedTicket.show?.showDateTime)}
+              </p>
+              <p>
+                <strong>Seats:</strong>{" "}
+                {selectedTicket.bookedSeats.join(", ")}
+              </p>
+              <p>
+                <strong>Amount:</strong> {currency}
+                {selectedTicket.amount}
+              </p>
+              <p className="text-xs text-gray-400 break-all">
+                <strong>Booking ID:</strong> {selectedTicket._id}
+              </p>
+            </div>
 
-            <p className="mb-2 text-sm sm:text-base">
-              <strong>Seats:</strong>{" "}
-              {selectedTicket.bookedSeats.join(", ")}
-            </p>
-
-            <p className="mb-4 text-sm sm:text-base">
-              <strong>Amount:</strong> {currency}
-              {selectedTicket.amount}
-            </p>
-
-            <div className="flex justify-center">
+            <div className="relative flex justify-center">
               <img
                 src={selectedTicket.qrCode}
                 alt="QR Code"
-                className="h-40 w-40 sm:h-48 sm:w-48 rounded-lg"
+                className={`h-40 w-40 sm:h-48 sm:w-48 rounded-lg ${selectedTicket._isQrExpired || selectedTicket.isUsed ? 'opacity-30 grayscale' : ''}`}
               />
+              {(selectedTicket._isQrExpired || selectedTicket.isUsed) && (
+                <span className="absolute inset-0 flex items-center justify-center font-bold text-sm tracking-wider text-red-400">
+                  {selectedTicket.isUsed ? 'ALREADY USED' : 'QR EXPIRED'}
+                </span>
+              )}
             </div>
+
+            <p className={`mt-3 text-center text-xs ${selectedTicket._isQrExpired ? 'text-red-400' : 'text-gray-400'}`}>
+              {selectedTicket._isQrExpired
+                ? `Expired on ${dateFormat(selectedTicket._qrExpiresAt)}`
+                : `Valid for 24h (until ${dateFormat(selectedTicket._qrExpiresAt)})`}
+            </p>
 
             <button
               onClick={() => setSelectedTicket(null)}

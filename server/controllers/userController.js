@@ -11,9 +11,11 @@ export const getUserBookings = async (req, res) => {
         path: "show",
         populate: {
           path: "movie",
+          select: "title poster_path backdrop_path runtime original_language genres release_date",
         },
       })
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     res.json({
       success: true,

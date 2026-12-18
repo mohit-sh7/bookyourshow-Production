@@ -39,6 +39,11 @@ const bookingSchema = new mongoose.Schema(
       default: "",
     },
 
+    qrExpiresAt: {
+      type: Date,
+      default: null,
+    },
+
     isUsed: {
       type: Boolean,
       default: false,

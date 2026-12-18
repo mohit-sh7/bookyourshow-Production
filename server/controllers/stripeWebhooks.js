@@ -75,6 +75,7 @@ export const stripeWebhooks = async (req, res) => {
           console.error("Cloudinary QR upload failed, using data URL:", uploadErr?.message);
           booking.qrCode = qrCode;
         }
+        booking.qrExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
         booking.isPaid = true;
         booking.paymentLink = "";
 

@@ -247,6 +247,17 @@ export const verifyTicket = async (req, res) => {
             });
         }
 
+        const expiresAt = booking.qrExpiresAt
+            ? new Date(booking.qrExpiresAt)
+            : new Date(new Date(booking.updatedAt).getTime() + 24 * 60 * 60 * 1000);
+
+        if (Date.now() > expiresAt.getTime()) {
+            return res.json({
+                success: false,
+                message: "QR code expired (valid for 24 hours)",
+            });
+        }
+
         if (booking.isUsed) {
             return res.json({
                 success: false,
