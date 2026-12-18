@@ -2,11 +2,10 @@ import Stripe from "stripe";
 import Booking from "../models/Booking.js";
 import QRCode from "qrcode";
 import { sendBookingMail } from "../configs/sendBookingMail.js";
-import cloudinary from "../configs/cloudinary.js";
-
-const stripeInstance = new Stripe(process.env.STRIPE_SECRET_KEY);
+import { getCloudinary } from "../configs/cloudinary.js";
 
 export const stripeWebhooks = async (req, res) => {
+  const stripeInstance = new Stripe(process.env.STRIPE_SECRET_KEY);
   console.log("Stripe webhook endpoint reached");
 
   const signature = req.headers["stripe-signature"];
@@ -65,13 +64,17 @@ export const stripeWebhooks = async (req, res) => {
 
         const verifyUrl = `${process.env.FRONTEND_URL}/verify/${booking._id}`;
 
-       const qrCode = await QRCode.toDataURL(verifyUrl);
+        const qrCode = await QRCode.toDataURL(verifyUrl);
 
-const uploaded = await cloudinary.uploader.upload(qrCode, {
-    folder: "bookyourshow/qr",
-});
-
-booking.qrCode = uploaded.secure_url;
+        try {
+          const uploaded = await getCloudinary().uploader.upload(qrCode, {
+            folder: "bookyourshow/qr",
+          });
+          booking.qrCode = uploaded.secure_url;
+        } catch (uploadErr) {
+          console.error("Cloudinary QR upload failed, using data URL:", uploadErr?.message);
+          booking.qrCode = qrCode;
+        }
         booking.isPaid = true;
         booking.paymentLink = "";
 

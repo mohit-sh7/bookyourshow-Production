@@ -70,14 +70,14 @@ const MyBookings = () => {
           <div key={index} className='flex flex-col md:flex-row justify-between bg-primary/8 border border-primary/20 rounded-lg p-3 max-w-4xl shadow-sm hover:shadow-md transition'>
             <div className='flex gap-3'>
               <img
-                src={image_base_url + item.show.movie.poster_path}
-                alt={item.show.movie.title || ''}
+                src={image_base_url + (item.show?.movie?.poster_path || '')}
+                alt={item.show?.movie?.title || ''}
                 className='w-28 sm:w-36 md:max-w-45 aspect-video h-auto object-cover object-bottom rounded shrink-0'
               />
               <div className='flex flex-col min-w-0'>
-                <p className='text-base sm:text-lg font-semibold truncate'>{item.show.movie.title}</p>
-                <p className='text-gray-400 text-xs sm:text-sm'>{timeFormat(item.show.movie.runtime)}</p>
-                <p className='text-gray-400 text-xs sm:text-sm mt-auto'>{dateFormat(item.show.showDateTime)}</p>
+                <p className='text-base sm:text-lg font-semibold truncate'>{item.show?.movie?.title}</p>
+                <p className='text-gray-400 text-xs sm:text-sm'>{timeFormat(item.show?.movie?.runtime)}</p>
+                <p className='text-gray-400 text-xs sm:text-sm mt-auto'>{dateFormat(item.show?.showDateTime)}</p>
               </div>
             </div>
 

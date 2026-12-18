@@ -240,6 +240,13 @@ export const verifyTicket = async (req, res) => {
             });
         }
 
+        if (!booking.isPaid) {
+            return res.json({
+                success: false,
+                message: "Ticket payment not completed",
+            });
+        }
+
         if (booking.isUsed) {
             return res.json({
                 success: false,

@@ -115,12 +115,21 @@ export const addShow = async (req, res) => {
 // API to get all shows from the database
 export const getShows = async (req, res) =>{
     try {
-        const shows = await Show.find({showDateTime: {$gte: new Date()}}).populate('movie').sort({ showDateTime: 1 });
+        const shows = await Show.find({showDateTime: {$gte: new Date()}})
+            .populate('movie', 'title poster_path backdrop_path release_date genres runtime vote_average')
+            .sort({ showDateTime: 1 })
+            .lean();
 
-        // filter unique shows
-        const uniqueShows = new Set(shows.map(show => show.movie))
+        const seen = new Set();
+        const uniqueMovies = [];
+        for (const show of shows) {
+            if (show.movie && !seen.has(show.movie._id)) {
+                seen.add(show.movie._id);
+                uniqueMovies.push(show.movie);
+            }
+        }
 
-        res.json({success: true, shows: Array.from(uniqueShows)})
+        res.json({success: true, shows: uniqueMovies})
     } catch (error) {
         console.error(error);
         res.json({ success: false, message: error.message });

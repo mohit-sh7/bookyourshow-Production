@@ -17,10 +17,10 @@ export const isAdmin = async (req, res) => {
 // ✔️ Dashboard Data
 export const getDashboardData = async (req, res) => {
     try {
-        const bookings = await Booking.find({ isPaid: true });
+        const bookings = await Booking.find({ isPaid: true }).lean();
         const activeShows = await Show.find({
             showDateTime: { $gte: new Date() }
-        }).populate("movie");
+        }).populate("movie", "title poster_path backdrop_path vote_average").lean();
 
         const totalUser = await User.countDocuments();
 
@@ -44,8 +44,9 @@ export const getAllShows = async (req, res) => {
         const shows = await Show.find({
             showDateTime: { $gte: new Date() }
         })
-            .populate("movie")
-            .sort({ showDateTime: 1 });
+            .populate("movie", "title poster_path")
+            .sort({ showDateTime: 1 })
+            .lean();
 
         res.json({ success: true, shows });
     } catch (error) {
@@ -58,12 +59,13 @@ export const getAllShows = async (req, res) => {
 export const getAllBookings = async (req, res) => {
     try {
         const bookings = await Booking.find({})
-            .populate("user")
+            .populate("user", "name email")
             .populate({
                 path: "show",
-                populate: { path: "movie" },
+                populate: { path: "movie", select: "title poster_path" },
             })
-            .sort({ createdAt: -1 });
+            .sort({ createdAt: -1 })
+            .lean();
 
         res.json({ success: true, bookings });
     } catch (error) {
