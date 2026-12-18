@@ -1,16 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { FcGoogle } from "react-icons/fc";
 import { Eye, EyeOff, Mail, Lock } from "lucide-react";
-import {
-    GoogleAuthProvider,
-    signInWithPopup,
-} from "firebase/auth";
-
-import { auth } from "../../config/firebase";
+import { completeGoogleRedirect, signInWithGoogle } from "../../lib/googleAuth";
 import { dummyShowsData } from "../../assets/assets";
 
 const BASE_URL = import.meta.env.VITE_BASE_URL;
@@ -81,28 +76,22 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
+  useEffect(() => {
+    completeGoogleRedirect({
+      loadUser,
+      navigate,
+      onError: () => toast.error("Google sign-in failed. Please try again."),
+    });
+  }, []);
+
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
-    try {
-        const provider = new GoogleAuthProvider();
-        const result = await signInWithPopup(auth, provider);
-        const token = await result.user.getIdToken();
-
-        await axios.post(
-            `${BASE_URL}/api/auth/google`,
-            { token },
-            { withCredentials: true }
-        );
-
-        await loadUser();
-navigate("/");
-    } catch (error) {
-        console.log(error);
-        if (error?.code !== "auth/popup-closed-by-user") {
-          toast.error("Google sign-in failed. Please try again.");
-        }
-        setGoogleLoading(false);
-    }
+    await signInWithGoogle({
+      loadUser,
+      navigate,
+      onError: () => toast.error("Google sign-in failed. Please try again."),
+    });
+    setGoogleLoading(false);
   };
 
   const onSubmit = async (e) => {
