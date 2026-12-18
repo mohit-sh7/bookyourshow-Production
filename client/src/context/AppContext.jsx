@@ -132,6 +132,7 @@ const [isAdminLoading, setIsAdminLoading] = useState(true);
     axios,
     user,
     shows,
+    fetchShows,
     loading,
     isAdmin,
     isAdminLoading,

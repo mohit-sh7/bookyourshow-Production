@@ -8,7 +8,7 @@ import toast from "react-hot-toast";
 
 const AddShows = () => {
   // ❗ REMOVED getToken (no longer exists)
-  const { axios, user, image_base_url } = useAppContext();
+  const { axios, user, image_base_url, fetchShows } = useAppContext();
 
   const currency = import.meta.env.VITE_CURRENCY;
   const [nowPlayingMovies, setNowPlayingMovies] = useState([]);
@@ -83,6 +83,7 @@ const AddShows = () => {
 
       if (data.success) {
         toast.success("Show added successfully");
+        await fetchShows();
         setSelectedMovie(null);
         setDateTimeSelection({});
         setShowPrice("");
