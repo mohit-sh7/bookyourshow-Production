@@ -1,147 +1,285 @@
-# BookYourShow
+<div align="center">
 
-BookYourShow is a full-stack movie ticket booking app. Users browse movies that have upcoming shows, pick a date, time and seats, pay with Stripe, and get a confirmation email with a QR code ticket. Admins add shows and watch bookings from a dashboard.
+# 🎬 BookYourShow
 
-Live demo: https://bookyourshow-production.vercel.app
+**A Full-Stack MERN Movie Ticket & Show Booking Platform**
 
-## Features
+Browse now-playing movies powered by TMDB, watch trailers, pick interactive theater seats, pay securely with Stripe, and manage shows & bookings from a dedicated Admin Dashboard.
 
-**For users**
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Express](https://img.shields.io/badge/Express-5-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose_8-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Stripe](https://img.shields.io/badge/Stripe-Payments-635BFF?style=for-the-badge&logo=stripe&logoColor=white)](https://stripe.com/)
+[![Clerk](https://img.shields.io/badge/Clerk-Auth-6C47FF?style=for-the-badge&logo=clerk&logoColor=white)](https://clerk.com/)
+[![Inngest](https://img.shields.io/badge/Inngest-Workflows-111827?style=for-the-badge)](https://www.inngest.com/)
 
-- Browse movies with upcoming shows, with details and cast pulled from TMDB.
-- Choose a show date and time, then pick seats on a seat map. Taken seats are shown as unavailable.
-- Sign up with email and password. A one-time code sent by email (valid for 10 minutes) verifies the address. Google sign-in is also available through Firebase.
-- Pay with Stripe Checkout. If a payment is not finished, the booking can be paid again from the My Bookings page.
-- After payment, receive a booking email that includes a QR code ticket.
-- Save favorite movies and view past bookings.
+[Features](#-features) • [Architecture](#-system-architecture) • [Booking Flow](#-booking--payment-flow) • [Data Model](#-database-schema) • [API](#-api-endpoints) • [Setup](#-getting-started)
 
-**For admins**
+</div>
 
-- Dashboard with booking data.
-- Add shows by choosing a movie from TMDB's now-playing list, then setting dates, times and a price.
-- Lists of all shows and all bookings.
+---
 
-**Entry check**
+## ✨ Features
 
-- Scanning the QR code opens `/verify/<bookingId>`, which marks the ticket as used. A ticket that is already used is rejected.
+| Category | Capabilities |
+| :--- | :--- |
+| 🎥 **Movie Discovery** | Hero showcase, featured & now-playing movies, TMDB metadata & cast details, embedded trailers (`react-player`) |
+| 💺 **Interactive Seat Selection** | Date/showtime picker (`DateSelect`), real-time occupied seat locking, and visual seat layout (`SeatLayout`) |
+| 💳 **Checkout & Bookings** | Stripe payment checkout, webhook verification (`/api/stripe`), booking history & payment status (`MyBookings`) |
+| ❤️ **User Experience** | JWT + cookie auth (`/login`, `/register`), Clerk integration, saved favorites (`/favorite`), toast notifications |
+| 🛠️ **Admin Dashboard** | Role-protected `/admin` portal with analytics (`Dashboard`), TMDB show scheduling (`AddShows`), show & booking tables |
+| ⚙️ **Async & Emails** | Background workflows via Inngest and transactional booking emails via Nodemailer |
 
-## Tech stack
+---
 
-| Part | Technology |
-| --- | --- |
-| Frontend | React 19, Vite, Tailwind CSS 4, React Router 7, Framer Motion, Axios |
-| Backend | Node.js, Express 5 |
-| Database | MongoDB with Mongoose |
-| Auth | JWT in an httpOnly cookie, bcrypt, Firebase Auth for Google sign-in |
-| Payments | Stripe Checkout and signed webhooks |
-| Media | Cloudinary (QR code images), TMDB API (movie data) |
-| Email | Brevo transactional email API |
-| Hosting | Vercel |
+## 🏗️ System Architecture
 
-## Project structure
+```mermaid
+flowchart TB
+    subgraph Client["🖥️ Frontend — React 19 + Vite + Tailwind CSS v4"]
+        UI["Pages: Home, Movies, MovieDetails, SeatLayout, MyBookings, Favorite"]
+        AdminUI["Admin Portal: Dashboard, AddShows, ListShows, ListBookings"]
+        Ctx["AppContext (Axios + Auth State)"]
+        UI --> Ctx
+        AdminUI --> Ctx
+    end
 
-```text
-client/   React app (pages, components, context, Firebase config)
-server/   Express API (routes, controllers, models, middleware, configs)
+    subgraph Server["⚙️ Backend — Node.js + Express 5"]
+        API["REST API (/api/auth, /api/show, /api/booking, /api/user, /api/admin)"]
+        WH["Stripe Webhook (/api/stripe)"]
+        MW["Auth Middleware (protect, protectAdmin)"]
+        API --> MW
+    end
+
+    subgraph Services["☁️ External & Data Services"]
+        DB[("MongoDB\n(Mongoose)")]
+        TMDB["TMDB API\n(Movies & Posters)"]
+        Stripe["Stripe Checkout\n& Webhooks"]
+        Inngest["Inngest + Nodemailer\n(Jobs & Emails)"]
+    end
+
+    Ctx -- "HTTPS / JSON + Cookies" --> API
+    API <--> DB
+    API --> TMDB
+    API <--> Stripe
+    Stripe -- "Webhook Event" --> WH
+    WH --> DB
+    API --> Inngest
 ```
 
-## How booking works
+---
 
-1. The user selects seats. The server checks that none of them are taken.
-2. The server creates an unpaid booking, marks the seats as occupied and creates a Stripe Checkout session. The user is redirected to Stripe to pay.
-3. Stripe calls the webhook at `/api/stripe`. The server verifies the Stripe signature and ignores a booking that is already paid.
-4. The server marks the booking as paid, generates a QR code that points to the ticket verification page, uploads it to Cloudinary and sends the confirmation email.
+## 🎟️ Booking & Payment Flow
 
-## Run it locally
+```mermaid
+sequenceDiagram
+    actor User
+    participant Client as React SeatLayout
+    participant Server as Express API
+    participant DB as MongoDB
+    participant Stripe as Stripe Checkout
 
-You need Node.js 18 or newer, a MongoDB database, and accounts for Stripe, Firebase, Cloudinary, TMDB and Brevo.
+    User->>Client: Select movie, date & showtime
+    Client->>Server: GET /api/booking/seats/:showId
+    Server->>DB: Fetch Show.occupiedSeats
+    DB-->>Client: Render available & occupied seats
 
-### 1. Server
+    User->>Client: Pick seats & click Book
+    Client->>Server: POST /api/booking/create
+    Server->>DB: Reserve seats & create Booking (isPaid: false)
+    Server->>Stripe: Create Checkout Session
+    Stripe-->>Client: Redirect to paymentLink
 
+    User->>Stripe: Complete payment
+    Stripe->>Server: POST /api/stripe (Webhook)
+    Server->>DB: Mark Booking isPaid = true & confirm seats
+```
+
+---
+
+## 🗄️ Database Schema
+
+```mermaid
+erDiagram
+    USER ||--o{ BOOKING : places
+    MOVIE ||--o{ SHOW : "scheduled in"
+    SHOW ||--o{ BOOKING : "reserved by"
+
+    USER {
+        ObjectId _id
+        string name
+        string email
+        string password
+        string image
+        boolean isAdmin
+    }
+
+    MOVIE {
+        string _id
+        string title
+        string overview
+        string poster_path
+        string backdrop_path
+        string release_date
+        array genres
+        array casts
+        number vote_average
+        number runtime
+    }
+
+    SHOW {
+        ObjectId _id
+        string movie FK
+        date showDateTime
+        number showPrice
+        object occupiedSeats
+    }
+
+    BOOKING {
+        ObjectId _id
+        string user FK
+        string show FK
+        number amount
+        array bookedSeats
+        boolean isPaid
+        string paymentLink
+    }
+```
+
+---
+
+## 🧰 Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, Vite 6, React Router DOM 7, Tailwind CSS 4, Framer Motion, Lucide React, React Player, React Hot Toast, Axios |
+| **Backend** | Node.js (ESM), Express 5, Mongoose 8, JWT, BcryptJS, Cookie Parser, CORS |
+| **Integrations** | Clerk (`@clerk/clerk-react`, `@clerk/express`), Stripe, Inngest, Nodemailer, Cloudinary, Svix, TMDB API |
+| **Deployment** | Vercel (`server/vercel.json`) |
+
+---
+
+## 📁 Project Structure
+
+```text
+bookyourshow/
+├── client/                         # React + Vite frontend
+│   ├── src/
+│   │   ├── components/             # Navbar, Footer, HeroSection, MovieCard, TrailersSection, admin/
+│   │   ├── context/                # AppContext (global auth & API state)
+│   │   ├── pages/                  # Home, Movies, MovieDetails, SeatLayout, MyBookings, Favorite
+│   │   │   ├── admin/              # Dashboard, AddShows, ListShows, ListBookings, Layout
+│   │   │   └── auth/               # Login, Register
+│   │   └── App.jsx                 # Client & admin route definitions
+│   └── package.json
+└── server/                         # Express + MongoDB backend
+    ├── configs/                    # Database connection
+    ├── controllers/                # Route handlers & Stripe webhooks
+    ├── inngest/                    # Background workflow functions
+    ├── middleware/                 # Auth & admin protection (protect, protectAdmin)
+    ├── models/                     # User, Movie, Show, Booking schemas
+    ├── routes/                     # authRoutes, showRoutes, bookingRoutes, adminRoutes, userRoutes
+    ├── server.js                   # Express app entry point (port 3000)
+    └── vercel.json                 # Vercel serverless config
+```
+
+---
+
+## 🔌 API Endpoints
+
+<details>
+<summary><strong>View all REST & Webhook endpoints</strong></summary>
+
+| Group | Method | Endpoint | Access | Description |
+| :--- | :---: | :--- | :---: | :--- |
+| **Auth** | `POST` | `/api/auth/register` | Public | Register a new user account |
+| | `POST` | `/api/auth/login` | Public | Authenticate user & set cookie/token |
+| | `POST` | `/api/auth/logout` | Protected | Clear session |
+| | `GET` | `/api/auth/profile` | Protected | Get authenticated user profile |
+| **Shows** | `GET` | `/api/show/all` | Public | List all upcoming shows |
+| | `GET` | `/api/show/:movieId` | Public | Get showtimes for a specific movie |
+| | `GET` | `/api/show/now-playing` | Admin | Fetch now-playing movies from TMDB |
+| | `POST` | `/api/show/add` | Admin | Schedule new shows for a movie |
+| **Bookings** | `POST` | `/api/booking/create` | User | Create booking & Stripe checkout session |
+| | `GET` | `/api/booking/seats/:showId` | Public | Get occupied seats for a show |
+| **User** | `GET` | `/api/user/bookings` | User | Get current user's bookings |
+| | `GET` | `/api/user/favorites` | User | Get user's favorite movies |
+| | `POST` | `/api/user/update-favorite` | User | Toggle a movie in favorites |
+| **Admin** | `GET` | `/api/admin/is-admin` | Admin | Verify admin privileges |
+| | `GET` | `/api/admin/dashboard` | Admin | Fetch revenue, bookings & show metrics |
+| | `GET` | `/api/admin/all-shows` | Admin | List all scheduled shows |
+| | `GET` | `/api/admin/all-bookings` | Admin | List all customer bookings |
+| **Webhooks** | `POST` | `/api/stripe` | Stripe | Raw-body Stripe payment webhook |
+
+</details>
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+- **Node.js** v18+
+- **MongoDB** database (local or Atlas)
+- Accounts/keys for **TMDB**, **Stripe**, **Clerk**, **Inngest**, and **SMTP** (for emails)
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/mohit-sh7/bookyourshow-Production.git
+cd bookyourshow-Production
+```
+
+### 2. Configure Environment Variables
+
+Create `server/.env`:
+```env
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=your_jwt_secret
+
+CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
+CLERK_SECRET_KEY=your_clerk_secret_key
+
+TMDB_API_KEY=your_tmdb_api_key
+
+STRIPE_PUBLISHABLE_KEY=your_stripe_publishable_key
+STRIPE_SECRET_KEY=your_stripe_secret_key
+STRIPE_WEBHOOK_SECRET=your_stripe_webhook_secret
+
+INNGEST_EVENT_KEY=your_inngest_event_key
+INNGEST_SIGNING_KEY=your_inngest_signing_key
+
+SENDER_EMAIL=your_sender_email
+SMTP_USER=your_smtp_user
+SMTP_PASS=your_smtp_password
+```
+
+Create `client/.env`:
+```env
+VITE_BASE_URL=http://localhost:3000
+VITE_CURRENCY=$
+VITE_TMDB_IMAGE_BASE_URL=https://image.tmdb.org/t/p/original
+VITE_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
+```
+
+### 3. Install Dependencies & Run Locally
+
+**Start the Backend (`http://localhost:3000`):**
 ```bash
 cd server
 npm install
 npm run server
 ```
 
-The API runs on port 3000 unless `PORT` is set. Create `server/.env`:
-
-```bash
-PORT=3000
-MONGODB_URI=
-JWT_SECRET=
-FRONTEND_URL=http://localhost:5173
-
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
-
-TMDB_API_KEY=
-
-CLOUDINARY_NAME=
-CLOUDINARY_KEY=
-CLOUDINARY_SECRET=
-
-BREVO_API_KEY=
-SENDER_EMAIL=
-
-FIREBASE_PROJECT_ID=
-FIREBASE_CLIENT_EMAIL=
-FIREBASE_PRIVATE_KEY=
-```
-
-To receive Stripe webhooks on your machine, install the Stripe CLI and run:
-
-```bash
-stripe listen --forward-to localhost:3000/api/stripe
-```
-
-Copy the signing secret it prints into `STRIPE_WEBHOOK_SECRET`.
-
-### 2. Client
-
+**Start the Frontend (`http://localhost:5173`):**
 ```bash
 cd client
 npm install
 npm run dev
 ```
 
-The app runs on http://localhost:5173, which the server already allows through CORS. Create `client/.env`:
+---
 
-```bash
-VITE_BASE_URL=http://localhost:3000
-VITE_TMDB_IMAGE_BASE_URL=https://image.tmdb.org/t/p/original
-
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-```
-
-### 3. Make an admin
-
-New accounts are regular users. To use the admin pages, set `isAdmin` to `true` on your user document in MongoDB.
-
-## API overview
-
-| Route | Access | What it does |
-| --- | --- | --- |
-| `POST /api/auth/register` | Public | Create an account and email a one-time code |
-| `POST /api/auth/verify-otp` | Public | Verify the emailed code |
-| `POST /api/auth/login` | Public | Log in and set the session cookie |
-| `POST /api/auth/google` | Public | Log in with a Firebase Google token |
-| `POST /api/auth/logout`, `GET /api/auth/profile` | Logged in | End the session, read the profile |
-| `GET /api/show/all`, `GET /api/show/:movieId` | Public | List movies with shows, read one movie with its show times |
-| `GET /api/show/now-playing`, `POST /api/show/add` | Admin | Read TMDB now-playing, create shows |
-| `POST /api/booking/create` | Logged in | Reserve seats and start Stripe Checkout |
-| `GET /api/booking/seats/:showId` | Public | Seats already taken for a show |
-| `POST /api/booking/retry-payment/:bookingId` | Logged in | Start a new Stripe session for an unpaid booking |
-| `GET /api/booking/verify/:bookingId` | Public | Mark a ticket as used at entry |
-| `GET /api/admin/dashboard`, `/all-shows`, `/all-bookings`, `/is-admin` | Admin | Admin data |
-| `POST /api/stripe` | Stripe only | Payment webhook |
-
-## Known limitations
-
-- Seats for a booking stay reserved if the customer never pays. There is no job yet that releases them when the Stripe session expires.
-- The seat check and the seat reservation are two separate database steps, so two people booking the same seat at the same moment could both pass the check.
+<div align="center">
+  <sub>Built with ❤️ using the MERN Stack</sub>
+</div>
